@@ -1,3 +1,4 @@
+import hmac
 import json
 import os
 import re
@@ -54,6 +55,14 @@ def database():
             CREATE TABLE IF NOT EXISTS auth_attempts (
                 address TEXT PRIMARY KEY, bucket INTEGER NOT NULL, count INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS recovery (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                code_hash BLOB, revision INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS previous_handles (
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                digest BLOB NOT NULL, PRIMARY KEY(user_id, digest)
+            );
         """)
     return g.db
 
@@ -63,6 +72,15 @@ def close_database(_error):
     db = g.pop("db", None)
     if db is not None:
         db.close()
+
+
+@app.before_request
+def check_session():
+    if "user_id" in session:
+        row = database().execute("SELECT revision FROM recovery WHERE user_id=?",
+                                 (session["user_id"],)).fetchone()
+        if session.get("revision", 0) != (row[0] if row else 0):
+            session.clear()
 
 
 @app.before_request
@@ -81,11 +99,7 @@ def private_response(response):
     return response
 
 
-def authenticate(db, action):
-    username = request.form.get("username", "").strip()
-    password = request.form.get("password", "")
-    if not re.fullmatch(r"[A-Za-z0-9_\-]{3,32}", username) or not 8 <= len(password) <= 128:
-        return "用户名需为 3–32 位字母、数字、下划线或短横线，密码需为 8–128 位。"
+def too_many_attempts(db):
     address = request.remote_addr or "unknown"
     bucket = int(time.time()) // 300
     with db:
@@ -94,8 +108,73 @@ def authenticate(db, action):
             INSERT INTO auth_attempts VALUES (?, ?, 1)
             ON CONFLICT(address) DO UPDATE SET count=count+1 RETURNING count
         """, (address, bucket)).fetchone()[0]
-    if count > 20:
+    return count > 20
+
+
+def recovery_digest(user_id, kind, value):
+    key = app.secret_key
+    return hmac.digest(key.encode() if isinstance(key, str) else key,
+                       f"{kind}:{user_id}:{value.strip().casefold()}".encode(), "sha256")
+
+
+def issue_code(db, user_id):
+    if too_many_attempts(db):
+        return "尝试次数过多，请稍后再试。", None
+    password_hash = db.execute("SELECT password_hash FROM users WHERE id=?", (user_id,)).fetchone()[0]
+    if not check_password_hash(password_hash, request.form.get("password", "")):
+        return "当前密码不正确。", None
+    code = secrets.token_hex(16)
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        if not db.execute("SELECT 1 FROM users JOIN oj_accounts ON users.id=oj_accounts.user_id "
+                          "WHERE users.id=? AND password_hash=?", (user_id, password_hash)).fetchone():
+            return "请先绑定一个 OJ 账号并确认登录状态。", None
+        db.execute("""INSERT INTO recovery(user_id,code_hash) VALUES (?,?)
+                      ON CONFLICT(user_id) DO UPDATE SET code_hash=excluded.code_hash""",
+                   (user_id, recovery_digest(user_id, "code", code)))
+    return None, "-".join(code[i:i+4] for i in range(0, len(code), 4))
+
+
+def reset_password(db, username, password):
+    if password != request.form.get("confirm"):
+        return "两次输入的新密码不一致。"
+    failure = "找回信息不匹配或恢复码已失效，请检查后重试。"
+    code = request.form.get("code", "").replace("-", "").strip()
+    answer = request.form.get("answer", "").strip()
+    if not re.fullmatch("[a-fA-F0-9]{32}", code) or not 1 <= len(answer) <= 64:
+        return failure
+    row = db.execute("""SELECT user_id, code_hash FROM users JOIN recovery
+                        ON users.id=recovery.user_id WHERE username=?""", (username,)).fetchone()
+    uid = row["user_id"] if row else 0
+    digest = recovery_digest(uid, "code", code)
+    if not secrets.compare_digest(digest, (row and row["code_hash"]) or bytes(32)) or not row:
+        return failure
+    if not (any(r[0].casefold() == answer.casefold() for r in db.execute(
+            "SELECT handle FROM oj_accounts WHERE user_id=?", (uid,)))
+            or db.execute("SELECT 1 FROM previous_handles WHERE user_id=? AND digest=?",
+                          (uid, recovery_digest(uid, "handle", answer))).fetchone()):
+        return failure
+    new_hash = generate_password_hash(password)
+    with db:
+        if not db.execute("UPDATE recovery SET code_hash=NULL, revision=revision+1 "
+                          "WHERE user_id=? AND code_hash=?", (uid, digest)).rowcount:
+            return failure
+        db.execute("UPDATE users SET password_hash=? WHERE id=?", (new_hash, uid))
+    session.clear()
+    session["reset_done"] = True
+    return None
+
+
+def authenticate(db, action):
+    username = request.form.get("username", "").strip()
+    password = request.form.get("password", "")
+    if not re.fullmatch(r"[A-Za-z0-9_\-]{3,32}", username) or not 8 <= len(password) <= 128:
+        return "用户名需为 3–32 位字母、数字、下划线或短横线，密码需为 8–128 位。"
+    if too_many_attempts(db):
         return "尝试次数过多，请稍后再试。"
+    if action == "reset":
+        return reset_password(db, username, password)
+    revision = 0
     if action == "register":
         try:
             with db:
@@ -104,12 +183,15 @@ def authenticate(db, action):
         except sqlite3.IntegrityError:
             return "该用户名已被使用。"
     else:
-        user = db.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+        user = db.execute("SELECT users.*, revision FROM users LEFT JOIN recovery "
+                          "ON users.id=recovery.user_id WHERE username=?", (username,)).fetchone()
         if not user or not check_password_hash(user["password_hash"], password):
             return "用户名或密码不正确。"
         user_id = user["id"]
+        revision = user["revision"] or 0
     session.clear()
     session["user_id"] = user_id
+    session["revision"] = revision
     return None
 
 
@@ -120,16 +202,21 @@ def update_account(db, user_id, action):
     platform = next((name for name in PLATFORMS if name.casefold() == platform.casefold()), platform)
     if not 1 <= len(platform) <= 40:
         return "请输入平台名称。"
-    if action == "remove":
-        with db:
-            db.execute("DELETE FROM oj_accounts WHERE user_id=? AND platform=?", (user_id, platform))
-        return None
     handle = request.form.get("handle", "").strip()
     patterns = {"Codeforces": r"[A-Za-z0-9_.-]{1,64}", "洛谷": r"[0-9]{1,15}",
                 "AtCoder": r"[A-Za-z0-9_]{1,64}"}
-    if not re.fullmatch(patterns.get(platform, r"[^\s]{1,64}"), handle):
+    if action != "remove" and not re.fullmatch(patterns.get(platform, r"[^\s]{1,64}"), handle):
         return "账号格式不正确。洛谷请填写数字 UID，其他平台请填写用户名。"
     with db:
+        db.execute("BEGIN IMMEDIATE")
+        old = db.execute("SELECT handle FROM oj_accounts WHERE user_id=? AND platform=?",
+                         (user_id, platform)).fetchone()
+        if old:
+            db.execute("INSERT OR IGNORE INTO previous_handles VALUES (?,?)",
+                       (user_id, recovery_digest(user_id, "handle", old[0])))
+        if action == "remove":
+            db.execute("DELETE FROM oj_accounts WHERE user_id=? AND platform=?", (user_id, platform))
+            return None
         db.execute("""
             INSERT INTO oj_accounts VALUES (?, ?, ?)
             ON CONFLICT(user_id, platform) DO UPDATE SET handle=excluded.handle
@@ -441,6 +528,7 @@ def index():
     user_id = session.get("user_id")
     user = db.execute("SELECT username FROM users WHERE id=?", (user_id,)).fetchone()
     action = request.form.get("action") if request.method == "POST" else None
+    code = None
     error = None
     status = 200
     if request.method == "POST":
@@ -448,8 +536,10 @@ def index():
             app.logger.info("Form rejected because the session token did not match")
             error = "页面状态已更新。请重新填写并提交。"
             status = 400
-        elif not user and action in {"login", "register"}:
+        elif not user and action in {"login", "register", "reset"}:
             error = authenticate(db, action)
+        elif user and action == "issue_code":
+            error, code = issue_code(db, user_id)
         elif user and action == "logout":
             session.clear()
         elif user and action in {"save", "remove"}:
@@ -457,17 +547,25 @@ def index():
         else:
             error = "当前登录状态已变化，请在此页重试。"
             status = 400
-        if error is None:
+        if error is None and not code:
             return redirect("./", code=303)
     if not user:
         return render_template("login.html", csrf=csrf, error=error,
+                               reset=action == "reset" or request.args.get("mode") == "reset",
+                               reset_done=session.pop("reset_done", False),
                                register=action == "register" or request.args.get("mode") == "register"), status
     accounts = [dict(row) for row in db.execute(
         "SELECT platform, handle FROM oj_accounts WHERE user_id=? ORDER BY platform", (user_id,))]
     for account in accounts:
         base = PLATFORMS.get(account["platform"])
         account["url"] = base + quote(account["handle"], safe="") if base else None
+    has_code = db.execute("SELECT 1 FROM recovery WHERE user_id=? AND code_hash IS NOT NULL",
+                          (user_id,)).fetchone()
+    if action == "issue_code" or request.args.get("mode") == "recovery":
+        return render_template("login.html", csrf=csrf, error=error, manage=True, accounts=accounts,
+                               username=user["username"], recovery_code=code, has_code=has_code), status
     return render_template("index.html", csrf=csrf, error=error, username=user["username"],
+                           has_code=has_code,
                            platforms=PLATFORMS, accounts=accounts,
                            show_tips=all((Path(app.static_folder) / "tips" / file).is_file()
                                          for file in ("wechat.jpg", "alipay.jpg")),

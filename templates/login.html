@@ -3,40 +3,94 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ '注册' if register else '登录' }} · 刷题主页</title>
+  <title>{{ '一次性恢复码' if manage else '忘记密码' if reset else '注册' if register else '登录' }} · 刷题主页</title>
   <style>
     * { box-sizing: border-box }
-    body { margin:0; min-height:100svh; display:grid; align-items:center; background:#f4f3ed; color:#17382d; font:16px/1.5 system-ui,sans-serif }
-    main { display:grid; grid-template-columns:1.1fr 1fr; width:min(900px,calc(100% - 32px)); margin:32px auto; overflow:hidden; border:1px solid #d8dcd2; border-radius:24px; background:#fffefa }
-    header { display:grid; align-content:center; padding:clamp(28px,6vw,68px); color:#fffefa; background:radial-gradient(circle at 85% 95%,#377456,transparent 52%),#153e33 }
-    header p { color:#d3e4d9; margin:8px 0 0 }
-    h1 { font-size:clamp(30px,5vw,56px); margin:0 }
-    section { padding:clamp(24px,5vw,50px) }
-    h2 { margin:0 0 20px }
-    label { display:grid; gap:6px; margin-bottom:14px }
-    input,button { font:inherit; padding:11px 12px; border-radius:9px }
-    input { width:100%; border:1px solid #aabcb1; background:#fff }
-    button { width:100%; border:0; background:#d5fa78; color:#19382d; font-weight:700; cursor:pointer }
-    a { color:#236144; text-underline-offset:3px }
-    [role="alert"] { color:#a12921 }
-    @media(max-width:640px) { main {grid-template-columns:1fr} }
+    body { margin:0; min-height:100svh; display:grid; place-items:center; background:radial-gradient(ellipse at 15% 0,#dcf2ed,transparent 55%),#f3f6fa; color:#133746; font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif }
+    main { display:grid; grid-template-columns:1fr 1fr; width:min(980px,calc(100% - 40px)); margin:32px auto; overflow:hidden; border:1px solid white; border-radius:28px; background:white; box-shadow:0 22px 80px #21445418 }
+    header { position:relative; isolation:isolate; padding:46px; background:linear-gradient(#e0f6ef,#afe2da); min-height:550px; overflow:hidden }
+    .landscape { position:absolute; bottom:-1px; left:-1%; width:102%; z-index:-1 }
+    header b { display:flex; gap:10px; align-items:center; font-size:19px; letter-spacing:-.6px }
+    b i { background:#087b73; color:white; padding:0 8px; border-radius:10px; font:bold 17px/35px monospace }
+    header p { margin:8px 0; font-size:15px; color:#345f66 }
+    h1 { font-size:clamp(25px,3.2vw,36px); margin:36px 0 0; letter-spacing:-.04em }
+    section { min-width:0; padding:clamp(28px,5vw,66px); align-self:center }
+    section p, details { color:#536c79; font-size:14px; overflow-wrap:anywhere }
+    code { display:block; padding:14px; background:#e9f8f5; border-radius:9px; overflow-wrap:anywhere; user-select:all }
+    h2 { margin:0 0 24px; font-size:28px }
+    label { display:grid; gap:7px; margin-bottom:17px; font-weight:600; font-size:14px }
+    input,button { line-height:1.5; font-family:inherit; font-size:16px; padding:13px 14px; border-radius:11px }
+    input { width:100%; min-width:0; border:1px solid #d6e1e8; background:#f8fafc; color:inherit }
+    input:focus { outline:3px solid #d6f6ef; border-color:#118378; background:white }
+    button { margin:6px 0; width:100%; border:0; background:#087b73; color:white; font-weight:700; cursor:pointer; box-shadow:0 5px 15px #087b7322 }
+    button:hover { background:#06605b }
+    a,summary { color:#06736b; font-weight:600; text-decoration:none; cursor:pointer }
+    a:hover { text-decoration:underline }
+    section>p:last-child { display:flex; justify-content:space-between }
+    [role="alert"] { color:#aa3832 }
+    @media(max-width:700px) {
+      main {grid-template-columns:100%; margin:16px auto; width:min(480px,calc(100% - 24px)); border-radius:20px}
+      header {min-height:124px; padding:22px}
+      header p {display:none}
+      h1 {margin-top:12px; font-size:19px}
+      .landscape {width:59%;left:auto;right:-8%;mask-image:linear-gradient(90deg,transparent,#000 45%)}
+      section {padding:26px 22px}
+      h2 {font-size:23px;margin-bottom:16px}
+    }
   </style>
 </head>
 <body>
 <main>
-  <header><h1>刷题主页</h1><p>记录各平台账号，查看自己的刷题进度。</p></header>
+  <header>
+    <b><i>&lt;/&gt;</i> OJ Analyzer</b>
+    <h1>每一题，都是进步。</h1>
+    <p>汇总多平台刷题记录，找到下一步练习方向。</p>
+    {% include "landscape.html" %}
+  </header>
   <section>
-    <h2>{{ '注册账号' if register else '欢迎回来' }}</h2>
+    {% if manage %}
+    <h2>一次性恢复码</h2>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    {% if recovery_code %}
+      <p role="status">请将 {{ username }} 的恢复码复制到密码管理器。只显示这一次，请勿分享。</p>
+      <code>{{ recovery_code }}</code>
+      <p><a href="./">已保存，返回主页</a></p>
+    {% else %}
+      {% if accounts %}
+      <p>忘记密码时，凭恢复码和一个绑定过的 OJ 用户名或洛谷 UID 找回。{% if has_code %}重新生成后，旧码立即失效。{% endif %}</p>
+      <form method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="issue_code">
+        <label>本站当前密码<input type="password" name="password" maxlength="128" autocomplete="current-password" required></label>
+        <button>{{ '重新生成' if has_code else '生成恢复码' }}</button>
+      </form>
+      {% else %}<p>请先返回主页保存一个 OJ 账号，再生成恢复码。</p>{% endif %}
+      <p><a href="./">返回主页</a></p>
+    {% endif %}
+    {% else %}
+    <h2>{{ '找回密码' if reset else '注册账号' if register else '欢迎回来' }}</h2>
+    {% if reset %}<p>只需回答一个问题，并输入在个人主页保存的一次性恢复码。请勿填写其他平台的密码。</p>{% endif %}
+    {% if reset_done %}<p role="status">密码已重置，请用新密码登录，再到主页生成新的恢复码。</p>{% endif %}
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
     <form method="post">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="action" value="{{ 'register' if register else 'login' }}">
-      <label>用户名<input name="username" minlength="3" maxlength="32" autocomplete="username" required></label>
-      <label>密码<input type="password" name="password" minlength="8" maxlength="128" autocomplete="{{ 'new-password' if register else 'current-password' }}" required></label>
+      <input type="hidden" name="action" value="{{ 'reset' if reset else 'register' if register else 'login' }}">
+      <label>本站用户名<input name="username" placeholder="输入本站用户名" minlength="3" maxlength="32" autocomplete="username" required value="{{ request.form.get('username', '') }}"></label>
+      {% if reset %}
+      <label>你绑定过的任意一个 OJ 账号是什么？<input name="answer" placeholder="OJ 用户名或洛谷数字 UID" maxlength="64" autocomplete="off" required></label>
+      <label>一次性恢复码<input name="code" placeholder="粘贴保存的恢复码" maxlength="39" autocomplete="one-time-code" spellcheck="false" required></label>
+      {% endif %}
+      <label>{{ '新密码（至少 8 位）' if reset else '密码' }}<input type="password" name="password" placeholder="{{ '至少 8 位' if register or reset else '输入本站密码' }}" minlength="8" maxlength="128" autocomplete="{{ 'new-password' if register or reset else 'current-password' }}" required></label>
+      {% if reset %}<label>确认新密码<input type="password" name="confirm" minlength="8" maxlength="128" autocomplete="new-password" required></label>{% endif %}
       {% if register %}<p>用户名使用字母、数字、下划线或短横线，密码至少 8 位。</p>{% endif %}
-      <button>{{ '注册并登录' if register else '登录' }}</button>
+      <button>{{ '重置密码' if reset else '注册并登录' if register else '登录' }}</button>
     </form>
-    <p>{% if register %}已有账号？ <a href="./">去登录</a>{% else %}首次使用？ <a href="?mode=register">注册账号</a>{% endif %}</p>
+    {% if reset %}
+    <details><summary>没有恢复码怎么办？</summary><p>如果还记得密码，请登录后在「我的 OJ 账号」下生成恢复码。仅凭公开的用户名或 UID 无法重置密码。</p></details>
+    <p><a href="./">返回登录</a></p>
+    {% elif register %}<p>已有账号？ <a href="./">去登录</a></p>
+    {% else %}<p><a href="?mode=reset">忘记密码？</a>　<a href="?mode=register">注册账号</a></p>{% endif %}
+    {% endif %}
   </section>
 </main>
 </body>

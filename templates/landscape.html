@@ -1,0 +1,25 @@
+<svg class="landscape" viewBox="0 0 600 410" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#b6e8dd" stop-opacity="0"/><stop offset=".6" stop-color="#fff0cf"/></linearGradient>
+    <linearGradient id="ridge" x2=".3" y2="1"><stop stop-color="#4eaba2"/><stop offset="1" stop-color="#135568"/></linearGradient>
+    <g id="pine"><path d="M0 0l-7 19 3-1-7 15 4-1-8 17h30L7 32l4 1-7-15 3 1Z"/></g>
+  </defs>
+  <path fill="url(#mist)" d="M0 0H600V410H0z"/>
+  <circle cx="421" cy="156" r="100" stroke="#fff" stroke-opacity=".55"/>
+  <circle cx="421" cy="156" r="73" fill="#ffb875"/>
+  <path stroke="#fff" stroke-linecap="round" stroke-width="5" d="M34 127h109m-45-12h72m322 36h79m-122 11h69M232 188h88"/>
+  <path stroke="#25555b" stroke-width="2.5" stroke-linecap="round" d="M232 102q10-1 14 7 2-10 12-12m23-23q7-1 10 5 2-7 9-9m-99 15q6-1 9 4 1-6 8-7"/>
+  <path fill="#9bcfc0" d="M0 188l74-36 121 58 48-13 74 31 122-44 42 17 119-52v261H0Z"/>
+  <path fill="#6bb4ac" d="M0 196l97 20 80 31 80-14 105 24 153-62 85-11v226H0Z"/>
+  <path fill="url(#ridge)" d="M0 276l109-22 52 10 88-31 50-38 83-41 36 15 56 52 126 54v135H0Z"/>
+  <path fill="#317e81" d="M382 154l36 15 56 52 126 54v115l-294-70 103-68-55-13 44-42Z"/>
+  <path stroke="#164c54" stroke-width="3" d="M382 155V86"/>
+  <path fill="#f06845" d="M383 86q17-5 31 3t30 2l-11 13 10 12q-20 5-33-3t-27-2Z"/>
+  <path stroke="#fff4c9" stroke-width="3" stroke-dasharray="5 7" stroke-linecap="round" d="M92 364Q170 284 271 274T318 236Q279 226 345 201T381 161"/>
+  <g fill="#ffcc8c" stroke="white" stroke-width="3"><circle cx="314" cy="262" r="6"/><circle cx="345" cy="201" r="6"/><circle cx="381" cy="161" r="6"/></g>
+  <path fill="#125568" d="M0 224Q130 248 207 315T600 328v82H0Z"/>
+  <path fill="#103e50" d="M0 402Q188 326 342 311T600 221v189H0Z"/>
+  <g fill="#103e50">{% for x,y,s in [(449,245,1),(478,203,1.8),(514,213,1.3),(550,160,2),(585,188,1.2)] %}<use href="#pine" transform="translate({{x}} {{y}}) scale({{s}})"/>{% endfor %}</g>
+  <path fill="#082f40" d="M0 283q135 10 248 60t352 37v30H0Z"/>
+  <g fill="#082f40">{% for x,y,s in [(7,201,2.3),(45,167,3),(91,222,2),(132,269,1.2),(154,246,1.9),(190,298,0.9)] %}<use href="#pine" transform="translate({{x}} {{y}}) scale({{s}})"/>{% endfor %}</g>
+</svg>

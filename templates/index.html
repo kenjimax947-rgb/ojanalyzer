@@ -3,10 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Codeforces 刷题分析</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<title>我的刷题主页 · OJ Analyzer</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
   @property --tier {
@@ -393,18 +390,66 @@
   .support-options img { display:block; width:100%; height:auto; border-radius:6px }
   .chart-body[hidden] { display:none }
   #cf-verdicts summary { cursor:pointer; color:var(--ink); margin:10px 0 }
+  :root { --bg:#f3f6fa; --surface:white; --line:#e1e8ef; --text:#133746; --ink:#133746; --muted:#59717f; --lime:#087b73; --display:system-ui,"Microsoft YaHei",sans-serif }
+  .mast {font-size:20px;min-height:78px}
+  .logo {background:#087b73;color:white;padding:0 8px;border-radius:10px;font:bold 17px/35px monospace}
+  nav {display:flex;gap:28px;margin-left:36px;font-size:14px;font-weight:500}
+  nav a,.practice-note a,.account-row a {color:#08736b;text-decoration:none}
+  a:hover {text-decoration:underline}
+  .cover {background:linear-gradient(105deg,#e3f6ef,#b5e6dd);color:var(--ink);padding:34px 40px;border-radius:20px;box-shadow:none}
+  .landscape {position:absolute;right:-1px;top:-36px;width:min(47%,390px);z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 36%)}
+  .top span {font-size:14px;color:#08736b;font-weight:650}
+  .cover h1 {margin:10px 0;font-size:clamp(28px,4vw,44px);letter-spacing:-.035em}
+  .top p {margin:0;color:#345f66;overflow-wrap:anywhere}
+  .practice,.hero,.stat,.chart {background:white;border:1px solid var(--line);box-shadow:0 4px 15px #22496305;border-radius:18px}
+  .practice h2,.chart h3 {font-size:20px;letter-spacing:-.025em}
+  .practice h2::before {content:"";display:inline-block;background:#0b9284;width:4px;height:17px;border-radius:4px;margin-right:10px;vertical-align:-1px}
+  .account-row {gap:14px;padding:16px 0;font-size:14px}
+  .account-row label {gap:8px;font-weight:600}
+  .account-row input,.account-row select,.account-row button,.logout button,#go {min-width:0;min-height:42px;border:1px solid #d8e3eb;background:#f8fafc;font-weight:400;border-radius:10px;padding:9px 15px}
+  .account-row button,#go {background:#087b73;color:white;border-color:transparent;font-weight:600;cursor:pointer}
+  .logout button,.account-row .secondary {color:#526b78;background:white;font-size:14px;cursor:pointer}
+  button:hover {filter:brightness(.94)}
+  :focus-visible {outline:3px solid #80cec5;outline-offset:2px}
+  #accounts>.practice-note {display:inline-block;margin:16px 18px 0 0}
+  .analysis-entry {display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:12px}
+  .analysis-entry h2,.analysis-entry p {margin:0}
+  .analysis-entry p {font-size:14px;color:var(--muted)}
+  #error {flex-basis:100%}
+  .directions article,.oj-metrics div,.uid-help,.oj-title button {background:#edf8f6}
+  .stats {grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
+  .hero h2 {overflow-wrap:anywhere}
+  @media(max-width:760px) {
+    .mast {font-size:17px;gap:8px;min-height:64px} nav {display:none}
+    .logout button {padding:6px 10px;min-height:36px}
+    .cover {padding:24px 18px} .cover .top {width:70%} .top p {font-size:13px}
+    .landscape {top:auto;bottom:-2px;width:min(65%,275px);right:-12%}
+    .account-row {gap:9px}
+    .account-row label {flex-basis:100%;max-width:100%}
+    .account-row input,.account-row select {width:100%;font-size:16px}
+    .account-row a {margin-right:auto}
+    .account-row button {flex-grow:1}
+    .practice h2 {font-size:18px}
+    .practice {margin:14px 0}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="mast">
-    <span class="brand" aria-hidden="true"><i></i><i></i><i></i></span>刷题主页
+    <span class="logo" aria-hidden="true">&lt;/&gt;</span>OJ Analyzer
+    <nav><a href="#accounts">我的账号</a><a href="#summary">刷题汇总</a><a href="?mode=recovery">密码找回</a></nav>
     <form method="post" class="logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button name="action" value="logout">退出登录</button></form>
   </div>
   <section class="cover">
-    <header class="top"><h1>{{ username }}</h1><p>管理你的在线评测账号。</p></header>
+    {% include "landscape.html" %}
+    <header class="top">
+      <span>我的刷题主页</span>
+      <h1>{{ username }}</h1>
+      <p>{% if accounts %}已绑定 {{ accounts|length }} 个平台　{% for a in accounts[:3] %}{{ a.platform }}{{ ' · ' if not loop.last }}{% endfor %}{% else %}添加第一个 OJ 账号，开始记录刷题进度。{% endif %}</p>
+    </header>
   </section>
-  <section class="practice">
+  <section class="practice" id="accounts">
     <h2>我的 OJ 账号</h2>
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
     {% for account in accounts %}
@@ -432,6 +477,7 @@
       </details>
     </form>
     <p class="practice-note">保存同一平台会更新该平台的账号。</p>
+    <p class="practice-note"><a href="?mode=recovery">密码找回 · {{ '管理一次性恢复码' if has_code else '生成一次性恢复码' }}</a></p>
   </section>
   {% if accounts|selectattr('platform', 'equalto', 'AtCoder')|list %}
   <section class="oj-stats" aria-label="其他平台刷题统计">
@@ -445,7 +491,7 @@
     {% endfor %}
   </section>
   {% endif %}
-  <section class="practice analysis-entry">
+  <section class="practice analysis-entry" id="summary">
     <h2>刷题汇总</h2>
     {% if has_analysis %}
       <button id="go" type="button"><span class="label">刷新分析</span></button>
