@@ -2,6 +2,8 @@
 
 Flask 和 SQLite 构建的个人刷题主页。支持本站注册登录、保存多个 OJ 账号、汇总 Codeforces 与洛谷的刷题数据，以及查看 AtCoder 的公开统计。
 
+**想看看我的网站？** [打开 OJ 刷题主页](https://120.26.91.98/cf-analyzer/)。
+
 ## 本地运行
 
 需要 Python 3.11 或更新版本。
