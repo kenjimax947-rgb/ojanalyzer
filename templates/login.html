@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ '注册' if register else '登录' }} · 刷题主页</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin:0; min-height:100svh; display:grid; align-items:center; background:#f4f3ed; color:#17382d; font:16px/1.5 system-ui,sans-serif }
+    main { display:grid; grid-template-columns:1.1fr 1fr; width:min(900px,calc(100% - 32px)); margin:32px auto; overflow:hidden; border:1px solid #d8dcd2; border-radius:24px; background:#fffefa }
+    header { display:grid; align-content:center; padding:clamp(28px,6vw,68px); color:#fffefa; background:radial-gradient(circle at 85% 95%,#377456,transparent 52%),#153e33 }
+    header p { color:#d3e4d9; margin:8px 0 0 }
+    h1 { font-size:clamp(30px,5vw,56px); margin:0 }
+    section { padding:clamp(24px,5vw,50px) }
+    h2 { margin:0 0 20px }
+    label { display:grid; gap:6px; margin-bottom:14px }
+    input,button { font:inherit; padding:11px 12px; border-radius:9px }
+    input { width:100%; border:1px solid #aabcb1; background:#fff }
+    button { width:100%; border:0; background:#d5fa78; color:#19382d; font-weight:700; cursor:pointer }
+    a { color:#236144; text-underline-offset:3px }
+    [role="alert"] { color:#a12921 }
+    @media(max-width:640px) { main {grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+<main>
+  <header><h1>刷题主页</h1><p>记录各平台账号，查看自己的刷题进度。</p></header>
+  <section>
+    <h2>{{ '注册账号' if register else '欢迎回来' }}</h2>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="{{ 'register' if register else 'login' }}">
+      <label>用户名<input name="username" minlength="3" maxlength="32" autocomplete="username" required></label>
+      <label>密码<input type="password" name="password" minlength="8" maxlength="128" autocomplete="{{ 'new-password' if register else 'current-password' }}" required></label>
+      {% if register %}<p>用户名使用字母、数字、下划线或短横线，密码至少 8 位。</p>{% endif %}
+      <button>{{ '注册并登录' if register else '登录' }}</button>
+    </form>
+    <p>{% if register %}已有账号？ <a href="./">去登录</a>{% else %}首次使用？ <a href="?mode=register">注册账号</a>{% endif %}</p>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+instance/
+.env
+.env.*
+*.sqlite*
+luogu-tags.json
+/static/tips/*.jpg

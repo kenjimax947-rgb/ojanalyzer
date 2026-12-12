@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codeforces 刷题分析</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  @property --tier {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: #64748b;
+  }
+
+  :root {
+    --tier: #64748b;
+    --bg: #0b0f16;
+    --surface: #121a26;
+    --line: rgba(160, 180, 220, .12);
+    --text: #e8edf7;
+    --muted: #7d8aa3;
+    --display: 'Bricolage Grotesque', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --ease: cubic-bezier(.22, 1, .36, 1);
+    transition: --tier .9s ease;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--text);
+    font-family: var(--display);
+    background:
+      radial-gradient(900px 500px at 85% -5%, color-mix(in srgb, var(--tier) 20%, transparent), transparent 65%),
+      radial-gradient(circle at 1px 1px, rgba(150, 170, 210, .10) 1px, transparent 0) 0 0 / 24px 24px,
+      var(--bg);
+  }
+
+  .wrap {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 56px 20px 80px;
+  }
+
+  /* ---------- 头部 & 搜索 ---------- */
+  .top h1 {
+    margin: 0;
+    font-size: clamp(34px, 5vw, 48px);
+    font-weight: 800;
+    letter-spacing: -.03em;
+  }
+  .top p {
+    margin: 8px 0 28px;
+    color: var(--muted);
+  }
+
+  .search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    transition: border-color .3s, box-shadow .3s;
+  }
+  .search:focus-within {
+    border-color: var(--tier);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--tier) 20%, transparent);
+  }
+  .search.shake { animation: shake .45s var(--ease); }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-7px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(2px); }
+  }
+
+  .search input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 14px;
+    background: transparent;
+    border: 0;
+    outline: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 18px;
+  }
+  .search input::placeholder { color: #52607a; }
+
+  .search button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border: 0;
+    border-radius: 11px;
+    background: var(--tier);
+    color: #0b0f16;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .2s var(--ease), filter .2s;
+  }
+  .search button:hover { filter: brightness(1.08); }
+  .search button:active { transform: scale(.97); }
+  .search button:disabled { cursor: default; filter: saturate(.5); }
+
+  .spinner {
+    display: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(11, 15, 22, .3);
+    border-top-color: #0b0f16;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  .search button.loading .spinner { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error {
+    min-height: 22px;
+    margin: 12px 4px 0;
+    color: #f87171;
+    font-size: 14px;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity .3s, transform .3s var(--ease);
+  }
+  .error.show { opacity: 1; transform: none; }
+
+  /* ---------- 骨架屏 ---------- */
+  .skeleton { margin-top: 36px; display: grid; gap: 14px; }
+  .skeleton[hidden] { display: none; }
+  .sk {
+    height: 150px;
+    border-radius: 20px;
+    background: linear-gradient(90deg, rgba(160,180,220,.04) 25%, rgba(160,180,220,.10) 50%, rgba(160,180,220,.04) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.3s linear infinite;
+  }
+  .sk-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .sk-row .sk { height: 110px; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  /* ---------- 结果区入场动画 ---------- */
+  #result[hidden] { display: none; }
+  #result.show .reveal {
+    animation: rise .8s var(--ease) both;
+    animation-delay: calc(var(--i, 0) * 90ms);
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* ---------- 英雄区 ---------- */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+    margin-top: 36px;
+    padding: 34px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, color-mix(in srgb, var(--tier) 22%, transparent) 0%, transparent 55%);
+    pointer-events: none;
+  }
+  .hero > * { position: relative; }
+
+  .rank {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--tier);
+    font-size: 15px;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+  .rank .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--tier);
+    box-shadow: 0 0 12px var(--tier);
+  }
+  .handle {
+    margin: 10px 0 6px;
+    font-size: clamp(40px, 7vw, 68px);
+    font-weight: 800;
+    letter-spacing: -.035em;
+    line-height: 1;
+  }
+  .sub { margin: 0; color: var(--muted); font-size: 15px; }
+  .sub b { color: var(--text); font-weight: 600; }
+
+  .rating-box { text-align: right; }
+  .rlabel { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+  .rating {
+    font-family: var(--mono);
+    font-size: clamp(56px, 10vw, 96px);
+    font-weight: 500;
+    line-height: 1;
+    color: var(--tier);
+    text-shadow: 0 0 40px color-mix(in srgb, var(--tier) 40%, transparent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- 数字卡片 ---------- */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .stat {
+    padding: 22px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+  }
+  .stat .l { color: var(--muted); font-size: 14px; }
+  .stat .n {
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 34px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stat .n.text { font-family: var(--display); font-size: 26px; font-weight: 700; text-transform: capitalize; }
+
+  /* ---------- 图表 ---------- */
+  .charts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .chart {
+    padding: 22px 22px 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+  }
+  .wide { grid-column: 1 / -1; }
+  .chart h3 { margin: 0; font-size: 17px; font-weight: 700; }
+  .chart p { margin: 4px 0 16px; color: var(--muted); font-size: 13px; }
+  .chart-body { position: relative; height: 260px; }
+
+  /* ---------- 提交结果 ---------- */
+  .vrow {
+    display: grid;
+    grid-template-columns: 110px 1fr 56px;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 12px;
+    font-size: 14px;
+  }
+  .vname { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vnum { font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+  .track {
+    height: 8px;
+    background: rgba(160, 180, 220, .08);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .track i {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: var(--tier);
+    animation: grow 1.1s var(--ease) .35s forwards;
+  }
+  @keyframes grow { to { width: var(--w); } }
+
+  /* ---------- 响应式 & 减少动效 ---------- */
+  @media (max-width: 760px) {
+    .charts { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .sk-row { grid-template-columns: 1fr 1fr; }
+    .hero { flex-direction: column; align-items: flex-start; padding: 26px; }
+    .rating-box { text-align: left; }
+    .wide { grid-column: auto; }
+  }
+  @media (max-width: 480px) {
+    .stats { grid-template-columns: 1fr; }
+    .search button { padding: 12px 16px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+    }
+  }
+  :root { --bg:#f4f3ed; --surface:#fffefa; --line:#d8dcd2; --text:#172b25; --muted:#53675e; --ink:#123b31; --lime:#d5fa78 }
+  body { background:var(--bg) }
+  .wrap { max-width:1150px; padding:0 28px 80px }
+  .mast { min-height:70px; display:flex; align-items:center; gap:12px; font-weight:750; letter-spacing:-.035em }
+  .mast small { font:12px var(--mono); color:var(--muted); border-left:1px solid #bcc8bc; padding-left:13px; letter-spacing:0 }
+  .brand { display:inline-flex; height:25px; gap:3px; align-items:flex-end }
+  .brand i { width:6px; background:#24644e; height:52%; border-radius:2px }
+  .brand i:nth-child(2) { height:96% } .brand i:last-child { height:73% }
+  .cover { position:relative; isolation:isolate; overflow:hidden; padding:clamp(28px,5vw,66px); border-radius:22px; color:#f6f7e9; background:linear-gradient(115deg,#0c302a,#184a39); box-shadow:0 14px 35px -28px #05251d }
+  .top h1 { font-size:clamp(38px,5.6vw,76px); line-height:1.08; letter-spacing:-.055em }
+  .top h1 em { display:block; margin-bottom:10px; color:var(--lime); font:500 clamp(18px,2vw,28px)/1 var(--mono); letter-spacing:-.06em }
+  .top p { color:#c8d6ca; margin:16px 0 26px; font-size:15px }
+  .search { max-width:530px; border-radius:12px; background:#fffefa; color:var(--text); padding:5px }
+  .search input { font-size:16px; padding:12px }
+  .search button { color:#16392d; background:var(--lime); border-radius:8px }
+  .search button:focus-visible,.sample:focus-visible { outline:3px solid #699aff; outline-offset:3px }
+  .sample { color:#dcf7a9; background:none; border:0; padding:5px 0; margin-top:10px; font:13px var(--mono); cursor:pointer; text-underline-offset:3px }
+  .sample:hover { text-decoration:underline }
+  .error { margin:0; min-height:0; color:#ffb3a6 } .error.show { margin-top:10px }
+  .art { position:absolute; z-index:-1; width:38%; right:0; inset-block:0; overflow:hidden; background-image:radial-gradient(#94b59866 1px,transparent 1px); background-size:16px 16px; mask-image:linear-gradient(90deg,transparent,#000 22%) }
+  .orbit { position:absolute; width:76%; aspect-ratio:1; border:1px solid #91bf8d55; border-radius:50%; top:50%; left:55%; transform:translate(-50%,-50%) }
+  .orbit::before,.orbit::after { content:""; position:absolute; inset:12%; border:1px solid #91bf8d55; border-radius:50% } .orbit::after { inset:-14% }
+  .sculpt { position:absolute; top:50%; left:55%; width:52%; height:46%; transform:translate(-50%,-50%) skewY(-13deg); display:flex; align-items:flex-end; gap:7% }
+  .sculpt i { width:27%; height:55%; background:linear-gradient(100deg,#d9fca4,#90bf6a); box-shadow:7px 5px 0 #5b8d57; border-radius:3px }
+  .sculpt i:nth-child(2) {height:100%} .sculpt i:last-child {height:76%}
+  .hero,.stat,.chart { border-radius:16px; min-width:0 }
+  .hero {margin-top:22px} .hero::before {background:linear-gradient(115deg,color-mix(in srgb,var(--tier) 9%,transparent),transparent 75%)}
+  .handle { overflow-wrap:anywhere } .rating {color:var(--ink); text-shadow:none}
+  .rank {color:var(--ink)} .stat .n.text {white-space:normal;overflow-wrap:anywhere}
+  .chart h3 {font-size:20px} .chart-body {height:290px}
+  .track {background:#e4e9df} .track i {background:#467d56}
+  .sk {background:linear-gradient(90deg,#e4e8dd,#f7f8f2,#e4e8dd);background-size:200% 100%}
+  @media(min-width:761px){.cover .top,.cover .search {width:60%}}
+  @media(max-width:760px){.wrap{padding:0 15px 48px}.mast{min-height:54px}.cover{padding:27px 20px}.art{width:36%;height:145px;opacity:.65}.top p{max-width:76%;line-height:1.6}.hero{gap:18px}.chart{padding:18px 14px}.search input{width:0}.stats{grid-template-columns:1fr 1fr}.stat:last-child{grid-column:1/-1}.stat{padding:16px}.chart-body{height:255px}}
+  .practice { margin:22px 0; padding:clamp(18px,3vw,32px); background:#fffefa; border:1px solid var(--line); border-radius:18px }
+  .practice h2,.practice h3 { margin:0 0 10px } .practice h3 { font-size:17px }
+  .directions { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:18px 0 24px }
+  .directions article { padding:18px; border-radius:12px; background:#eff4e9 }
+  .directions article+article { background:#f7f1e8 }
+  .topic-line,.practice-note { color:var(--muted); line-height:1.6; margin:7px 0; font-size:14px }
+  .topic-line b { display:block; color:var(--ink) }
+  .problem-link { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:14px 2px; border-top:1px solid var(--line); color:var(--ink); text-decoration:none }
+  .problem-link:hover strong { text-decoration:underline } .problem-link small { display:block; margin-top:4px; color:var(--muted) }
+  .problem-link span { min-width:0; overflow-wrap:anywhere } .problem-link em { white-space:nowrap; font:500 14px var(--mono) }
+  @media(max-width:600px){.directions{grid-template-columns:1fr}}
+  .mast .logout { margin-left:auto }
+  .account-row { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding:12px 0; border-bottom:1px solid var(--line) }
+  .account-row label { display:grid; gap:4px; flex:1 1 155px; min-width:0 }
+  .account-row [hidden] { display:none }
+  .account-row input,.account-row select,.account-row button,.logout button,#go { font:inherit; border:1px solid #bdc9bf; border-radius:8px; padding:8px 12px; color:var(--ink); background:#fffefa }
+  .account-row button,#go { background:var(--lime); cursor:pointer }
+  .account-row .secondary { background:#fffefa }
+  .account-row a { color:var(--ink); padding:8px 0 }
+  .uid-help { flex:1 0 100%; padding:10px 14px; border-radius:9px; background:#eff4e9; color:var(--ink); font-size:14px }
+  .uid-help summary { cursor:pointer; font-weight:650 }
+  .uid-help ol { padding-inline-start:22px; margin:9px 0 0; line-height:1.7 }
+  .uid-help code { overflow-wrap:anywhere }
+  .cover h1 { overflow-wrap:anywhere }
+  #error:not(:empty) { color:#a12921 }
+  #error:empty { display:none }
+  .oj-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:14px; margin-top:22px }
+  .oj-summary { margin:0; min-width:0 }
+  .oj-title { display:flex; align-items:center; justify-content:space-between; gap:12px }
+  .oj-title button { font:inherit; font-size:13px; background:#eff4e9; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:6px 10px; cursor:pointer }
+  .oj-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0 }
+  .oj-metrics[hidden] { display:none }
+  [data-cf-only][hidden] { display:none }
+  .oj-metrics div { background:#f4f6ee; border-radius:10px; padding:11px }
+  .oj-metrics dt { color:var(--muted); font-size:13px }
+  .oj-metrics dd { margin:3px 0 0; color:var(--ink); font:500 23px var(--mono) }
+  .support { margin-top:32px; padding-top:18px; border-top:1px solid var(--line) }
+  .support summary { width:fit-content; padding:8px 0; cursor:pointer; color:var(--ink); font-weight:700 }
+  .support summary:focus-visible { outline:2px solid currentColor; outline-offset:4px }
+  .support-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),240px)); gap:14px; margin-top:12px }
+  .support-options figure { margin:0; padding:12px; background:var(--surface); border:1px solid var(--line); border-radius:12px }
+  .support-options figcaption { margin:0 0 8px; font-weight:600 }
+  .support-options img { display:block; width:100%; height:auto; border-radius:6px }
+  .chart-body[hidden] { display:none }
+  #cf-verdicts summary { cursor:pointer; color:var(--ink); margin:10px 0 }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="mast">
+    <span class="brand" aria-hidden="true"><i></i><i></i><i></i></span>刷题主页
+    <form method="post" class="logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button name="action" value="logout">退出登录</button></form>
+  </div>
+  <section class="cover">
+    <header class="top"><h1>{{ username }}</h1><p>管理你的在线评测账号。</p></header>
+  </section>
+  <section class="practice">
+    <h2>我的 OJ 账号</h2>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    {% for account in accounts %}
+      <form method="post" class="account-row">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="platform" value="{{ account.platform }}">
+        <label><strong>{{ account.platform }}</strong><input name="handle" value="{{ account.handle }}" aria-label="{{ account.platform }} 账号" maxlength="64"></label>
+        {% if account.url %}<a href="{{ account.url }}" target="_blank" rel="noopener noreferrer">个人主页 ↗</a>{% endif %}
+        <button name="action" value="save">保存</button><button name="action" value="remove" class="secondary">移除</button>
+      </form>
+    {% endfor %}
+    <form method="post" class="account-row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>平台<select name="platform" id="platform">{% for platform in platforms %}<option>{{ platform }}</option>{% endfor %}<option value="custom">其他 OJ</option></select></label>
+      <label id="custom-platform" hidden>平台名称<input name="custom_platform" maxlength="40"></label>
+      <label><span id="account-label">用户名</span><input id="oj-handle" name="handle" maxlength="64" required></label>
+      <button name="action" value="save">保存账号</button>
+      <details class="uid-help" id="uid-help" hidden>
+        <summary>怎么查看洛谷 UID？</summary>
+        <ol>
+          <li>打开<a href="https://www.luogu.com.cn/" target="_blank" rel="noopener noreferrer">洛谷</a>并登录，点右上角自己的头像，进入个人主页。</li>
+          <li>看浏览器地址栏。如果地址是 <code>https://www.luogu.com.cn/user/123456</code>，你的 UID 就是 <strong>123456</strong>。</li>
+          <li>把 <code>/user/</code> 后面的数字填到上方，再点「保存账号」。</li>
+        </ol>
+      </details>
+    </form>
+    <p class="practice-note">保存同一平台会更新该平台的账号。</p>
+  </section>
+  {% if accounts|selectattr('platform', 'equalto', 'AtCoder')|list %}
+  <section class="oj-stats" aria-label="其他平台刷题统计">
+    {% for account in accounts if account.platform == 'AtCoder' %}
+    <article class="practice oj-summary" data-oj="atcoder">
+      <div class="oj-title"><h2>{{ account.platform }} 刷题统计</h2><button type="button">刷新</button></div>
+      <p class="practice-note" data-oj-account>{{ account.handle }}</p>
+      <dl class="oj-metrics" hidden></dl>
+      <p class="practice-note" data-oj-status role="status">正在读取公开统计…</p>
+    </article>
+    {% endfor %}
+  </section>
+  {% endif %}
+  <section class="practice analysis-entry">
+    <h2>刷题汇总</h2>
+    {% if has_analysis %}
+      <button id="go" type="button"><span class="label">刷新分析</span></button>
+    {% else %}
+      <p>保存 Codeforces 用户名或洛谷 UID 后，即可查看刷题汇总。</p>
+    {% endif %}
+    <p id="error" role="alert"></p>
+  </section>
+  <div id="skeleton" class="skeleton" hidden>
+    <div class="sk"></div>
+    <div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+  </div>
+
+  <div id="result" hidden>
+    <section class="hero reveal" style="--i:0">
+      <div>
+        <h2 id="handle-name"></h2>
+        <p class="sub" id="summary-note"></p>
+      </div>
+      <div class="rating-box">
+        <div class="rlabel">平均通过难度</div>
+        <div class="rating" id="difficulty-average">—</div>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat reveal" style="--i:1">
+        <div class="l">已通过题目</div>
+        <div class="n" id="solved">0</div>
+      </div>
+      <div class="stat reveal" style="--i:2">
+        <div class="l">有难度分的通过题目</div>
+        <div class="n" id="rated-count">—</div>
+      </div>
+      <div class="stat reveal" style="--i:3" data-cf-only>
+        <div class="l">Codeforces 当前 / 最高 Rating</div>
+        <div class="n text" id="cf-rating">—</div>
+      </div>
+    </section>
+
+    <section class="practice" id="difficulty">
+      <h2>通过题目难度分布</h2>
+      <p class="practice-note" id="difficulty-note"></p>
+      <div class="chart-body"><canvas id="ratingChart"></canvas></div>
+      <details class="uid-help">
+        <summary>查看洛谷难度换算</summary>
+        <p>红 800 · 橙 1000 · 黄 1300 · 绿 1600 · 青 1900 · 蓝 2200 · 紫 2600 · 黑 3000</p>
+        <p>洛谷按难度档估算，Codeforces 使用题目原始评分。平均难度按有分数的通过题目计算。</p>
+      </details>
+    </section>
+    <section class="practice" id="problem-types">
+      <h2>题目类型</h2>
+      <p class="practice-note" id="tag-note"></p>
+      <div class="chart-body"><canvas id="tagChart"></canvas></div>
+    </section>
+    <section class="practice" id="practice" hidden>
+      <h2>下一步练什么</h2>
+      <p class="practice-note">根据已连接平台的题目标签和公开练习记录生成。</p>
+      <div class="directions">
+        <article><h3>推荐学习</h3><div id="learn"></div></article>
+        <article><h3>还需加强</h3><div id="strengthen"></div></article>
+      </div>
+      <h3>推荐练习题</h3>
+      <p class="practice-note" id="practice-note"></p>
+      <div id="problem-list"></div>
+    </section>
+    <section class="charts">
+      <div class="chart wide reveal" style="--i:4">
+        <h3>每月刷题趋势</h3>
+        <p id="month-note"></p>
+        <div class="chart-body"><canvas id="monthChart"></canvas></div>
+      </div>
+
+      <div class="chart wide reveal" style="--i:7">
+        <h3>提交结果</h3>
+        <p id="outcome-note"></p>
+        <div id="problem-outcomes"></div>
+        <details id="cf-verdicts" data-cf-only>
+          <summary>Codeforces 逐次判题明细</summary>
+          <div id="verdicts"></div>
+        </details>
+      </div>
+    </section>
+  </div>
+  {% if show_tips %}
+  <footer class="support">
+    <details>
+      <summary>给作者打赏</summary>
+      <div class="support-options">
+        <figure>
+          <figcaption>微信支付</figcaption>
+          <a href="static/tips/wechat.jpg" target="_blank" rel="noopener">
+            <img src="static/tips/wechat.jpg" width="828" height="1124" alt="微信收款码，点开查看原图" loading="lazy">
+          </a>
+        </figure>
+        <figure>
+          <figcaption>支付宝</figcaption>
+          <a href="static/tips/alipay.jpg" target="_blank" rel="noopener">
+            <img src="static/tips/alipay.jpg" width="1280" height="1919" alt="支付宝收款码，点开查看原图" loading="lazy">
+          </a>
+        </figure>
+      </div>
+    </details>
+  </footer>
+  {% endif %}
+</div>
+
+<script>
+for (const card of document.querySelectorAll('[data-oj]')) {
+  const button = card.querySelector('button');
+  const status = card.querySelector('[data-oj-status]');
+  const metrics = card.querySelector('dl');
+  async function loadStats() {
+    button.disabled = true;
+    status.textContent = '正在读取公开统计…';
+    try {
+      const response = await fetch('api/oj-stats/' + card.dataset.oj);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      card.querySelector('[data-oj-account]').textContent = data.username;
+      const items = data.metrics.map(([label, value]) => {
+        const item = document.createElement('div');
+        const term = document.createElement('dt');
+        const description = document.createElement('dd');
+        term.textContent = label;
+        description.textContent = value == null ? '—' : value.toLocaleString();
+        item.append(term, description);
+        return item;
+      });
+      metrics.replaceChildren(...items);
+      metrics.hidden = false;
+      status.textContent = data.note || '';
+    } catch (error) {
+      status.textContent = error.message || '暂时无法查询，请稍后重试。';
+    } finally {
+      button.disabled = false;
+    }
+  }
+  button.addEventListener('click', loadStats);
+  loadStats();
+}
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const RATING_STEPS = [
+  [1200, '#9ca3af'], // newbie
+  [1400, '#22c55e'], // pupil
+  [1600, '#22d3ee'], // specialist
+  [1900, '#3b82f6'], // expert
+  [2100, '#a855f7'], // candidate master
+  [2300, '#f59e0b'], // master
+  [2400, '#f97316'], // international master
+  [2600, '#ef4444'], // grandmaster
+  [3000, '#dc2626'], // international grandmaster
+];
+function ratingColor(r) {
+  if (r == null) return '#64748b';
+  for (const [max, c] of RATING_STEPS) if (r < max) return c;
+  return '#b91c1c';
+}
+
+const VERDICT_ZH = {
+  OK: '通过', WRONG_ANSWER: '答案错误', TIME_LIMIT_EXCEEDED: '超时',
+  MEMORY_LIMIT_EXCEEDED: '超内存', RUNTIME_ERROR: '运行错误',
+  COMPILATION_ERROR: '编译错误', PARTIAL: '部分正确', CHALLENGED: '被 hack',
+  SKIPPED: '跳过', TESTING: '测试中', IDLENESS_LIMIT_EXCEEDED: '空闲超时',
+};
+
+Chart.defaults.font.family = "'Bricolage Grotesque', sans-serif";
+Chart.defaults.maintainAspectRatio = false;
+Chart.defaults.color = '#52655c';
+Chart.Tooltip.positioners.pointer = (_items, eventPosition) => eventPosition;
+Chart.defaults.borderColor = 'rgba(160, 180, 220, .08)';
+Object.assign(Chart.defaults.plugins.tooltip, {
+  backgroundColor: '#1a2332',
+  borderColor: 'rgba(160, 180, 220, .18)',
+  borderWidth: 1,
+  padding: 10,
+  cornerRadius: 8,
+  displayColors: false,
+});
+
+const ANIM = REDUCED ? false : { duration: 900, easing: 'easeOutQuart' };
+const charts = {};
+function draw(id, config) {
+  charts[id]?.destroy();
+  charts[id] = new Chart($(id), config);
+}
+
+function countUp(el, to) {
+  if (REDUCED) { el.textContent = to.toLocaleString('en-US'); return; }
+  const t0 = performance.now();
+  const dur = 1100;
+  const step = now => {
+    const p = Math.min((now - t0) / dur, 1);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(to * eased).toLocaleString('en-US');
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function capitalize(s) {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+}
+
+function setLoading(on) {
+  $('go').classList.toggle('loading', on);
+  $('go').disabled = on;
+  $('go').querySelector('.label').textContent = on ? '分析中' : '刷新分析';
+  $('skeleton').hidden = !on;
+  if (on) $('result').hidden = true;
+}
+
+function showError(msg) {
+  $('error').textContent = msg;
+}
+
+async function analyze() {
+  if ($('go').disabled) return;
+  showError('');
+  setLoading(true);
+
+  try {
+    const res = await fetch("api/analyze");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '请求失败');
+    setLoading(false);
+    render(data);
+  } catch (e) {
+    setLoading(false);
+    showError('出错了：' + e.message);
+  }
+}
+
+function renderVerdicts(list) {
+  const total = list.reduce((s, [, n]) => s + n, 0) || 1;
+  $('verdicts').innerHTML = list.map(([k, n]) => `
+    <div class="vrow">
+      <span class="vname">${VERDICT_ZH[k] || k}</span>
+      <div class="track"><i style="--w:${(n / total * 100).toFixed(2)}%"></i></div>
+      <span class="vnum">${n}</span>
+    </div>`).join('');
+}
+
+function renderPractice(rec) {
+  $('practice').hidden = !rec;
+  if (!rec) return;
+  for (const key of ['learn', 'strengthen']) {
+    const panel = $(key);
+    panel.replaceChildren();
+    for (const topic of rec[key]) {
+      const row = document.createElement('p');
+      row.className = 'topic-line';
+      const name = document.createElement('b');
+      name.textContent = topic.name;
+      const reason = key === 'learn'
+        ? `已通过 ${topic.solved} 道，是当前难度下练习较少的方向。`
+        : `有 ${topic.pending} 道尝试后仍未通过，同标签已通过 ${topic.solved} 道。`;
+      row.append(name, reason);
+      panel.append(row);
+    }
+    if (!rec[key].length) panel.textContent = '目前的提交记录里，没有足够依据推荐这个方向。';
+  }
+  $('practice-note').textContent = rec.problems.length
+    ? `参考难度 ${rec.level} 分，已排除提交过的题目。`
+    : rec.catalogAvailable ? '当前方向和难度范围内暂无合适的新题。' : '题库暂时未能加载，稍后再查即可。';
+  const list = $('problem-list');
+  list.replaceChildren();
+  for (const p of rec.problems) {
+    const link = document.createElement('a');
+    link.className = 'problem-link';
+    link.href = p.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    const summary = document.createElement('span');
+    const title = document.createElement('strong');
+    title.textContent = `${p.code} · ${p.name}`;
+    const reason = document.createElement('small');
+    reason.textContent = p.platform + ' · ' + p.reason + ' · ' + p.topic;
+    const score = document.createElement('em');
+    score.textContent = (p.platform === '洛谷' ? '约 ' : '') + p.rating + ' ↗';
+    summary.append(title, reason);
+    link.append(summary, score);
+    list.append(link);
+  }
+}
+
+function render(d) {
+  renderPractice(d.recommendations);
+  const accent = ratingColor(d.rating);
+  document.documentElement.style.setProperty('--tier', d.rating == null ? '#64748b' : accent);
+
+  $('handle-name').textContent = d.handle || '刷题统计暂不可用';
+  $('summary-note').textContent = d.notices.join(' ');
+  $('difficulty-average').textContent = d.averageDifficulty ?? '—';
+  $('rated-count').textContent = d.ratedCount.toLocaleString();
+  $('cf-rating').textContent = `${d.rating ?? '未定级'} / ${d.maxRating ?? '—'}`;
+  for (const section of document.querySelectorAll('[data-cf-only]')) section.hidden = !d.hasCodeforces;
+  if (d.solvedCount == null) $('solved').textContent = '—';
+  else countUp($('solved'), d.solvedCount);
+
+  // 先显示容器，图表才能正确测量尺寸
+  const result = $('result');
+  result.hidden = false;
+  result.classList.remove('show');
+  void result.offsetWidth;
+  result.classList.add('show');
+
+  const coverage = d.luoguTagCoverage;
+  function platformSeries(rows) {
+    const series = [];
+    if (d.hasCodeforces) {
+      series.push({label: 'Codeforces', data: rows.map(([, count]) => count), backgroundColor: '#267853'});
+    }
+    if (coverage) {
+      series.push({label: '洛谷', data: rows.map(([, , count]) => count), backgroundColor: '#bc741f'});
+    }
+    return series;
+  }
+  $('difficulty-note').textContent = d.ratedCount
+    ? '柱高为该分数的通过题数。'
+    : '目前没有可用于分档的题目。';
+  draw('ratingChart', {
+    type: 'bar',
+    data: {
+      labels: d.ratings.map(([score]) => score),
+      datasets: platformSeries(d.ratings),
+    },
+    options: {
+      animation: ANIM,
+      interaction: {mode: 'index', axis: 'x', intersect: false},
+      scales: {
+        x: {stacked: true, grid: {display: false}, ticks: {maxRotation: 0}},
+        y: {stacked: true, beginAtZero: true, ticks: {precision: 0}},
+      },
+    },
+  });
+  const topTags = d.tags.slice(0, 12);
+  $('tag-note').textContent = (topTags.length
+    ? '按已通过题目的算法标签统计，显示前 12 项。'
+    : '暂无可统计的算法标签。') + (coverage
+    ? ` 洛谷题库已匹配 ${coverage[0]}/${coverage[1]} 道通过题。`
+    : '');
+  draw('tagChart', {
+    type: 'bar',
+    data: {
+      labels: topTags.map(([tag]) => tag),
+      datasets: platformSeries(topTags),
+    },
+    options: {
+      indexAxis: 'y',
+      animation: ANIM,
+      interaction: {mode: 'index', axis: 'y', intersect: true},
+      plugins: {tooltip: {position: 'pointer'}},
+      scales: {
+        x: {stacked: true, beginAtZero: true, ticks: {precision: 0}},
+        y: {stacked: true, grid: {display: false}},
+      },
+    },
+  });
+  const trend = d.recentMonthly;
+  const labels = trend ? trend.labels : d.monthly.map(([month]) => month);
+  const line = (label, data, color) => ({
+    label, data, borderColor: color, backgroundColor: color,
+    borderWidth: 2.5, pointRadius: labels.length > 24 ? 0 : 3,
+    pointHoverRadius: 5, tension: .25,
+  });
+  const series = [];
+  if (d.hasCodeforces) series.push(line('Codeforces', trend ? trend.codeforces : d.monthly.map(([, n]) => n), '#267853'));
+  if (trend?.luogu) series.push(line('洛谷', trend.luogu, '#bc741f'));
+  $('month-note').textContent = trend
+    ? `${trend.start} 至 ${trend.end}，同一平台同一题每天只计一次。` +
+      (trend.luogu ? '洛谷使用公开的每日通过数，数据可能延迟。' : '洛谷暂未提供可读取的趋势数据。')
+    : 'Codeforces 按每道题的首次通过日期统计。';
+  $('monthChart').parentElement.hidden = !series.length;
+  if (series.length) draw('monthChart', {
+    type: 'line',
+    data: {labels, datasets: series},
+    options: {
+      animation: ANIM,
+      interaction: {axis: 'x', intersect: false, mode: 'index'},
+      scales: {
+        y: {beginAtZero: true, ticks: {precision: 0}},
+        x: {grid: {display: false}, ticks: {maxRotation: 0, autoSkipPadding: 16}},
+      },
+    },
+  });
+  $('outcome-note').textContent = '按平台统计已提交过的题目，同一题多次提交只算一道。' +
+    (d.hasLuoguAccount ? '洛谷公开资料仅提供题目通过情况。' : '');
+  const outcomes = $('problem-outcomes');
+  outcomes.replaceChildren();
+  for (const {platform, passed, pending} of d.problemOutcomes) {
+    const row = document.createElement('p');
+    row.className = 'topic-line';
+    const name = document.createElement('b');
+    name.textContent = platform;
+    row.append(name, `已通过 ${passed.toLocaleString()} 道 · 尚未通过 ${pending.toLocaleString()} 道`);
+    outcomes.append(row);
+  }
+  if (d.hasLuoguAccount && !d.problemOutcomes.some(row => row.platform === '洛谷')) {
+    const unavailable = document.createElement('p');
+    unavailable.className = 'practice-note';
+    unavailable.textContent = '洛谷暂未提供可读取的题目通过情况。';
+    outcomes.append(unavailable);
+  }
+  if (d.hasCodeforces) renderVerdicts(d.verdicts);
+}
+
+const platform = $('platform');
+function updatePlatform() {
+  const isLuogu = platform.value === '洛谷';
+  $('custom-platform').hidden = platform.value !== 'custom';
+  $('account-label').textContent = isLuogu ? '数字 UID' : '用户名';
+  $('uid-help').hidden = !isLuogu;
+  $('oj-handle').inputMode = isLuogu ? 'numeric' : 'text';
+}
+platform.addEventListener('change', updatePlatform);
+updatePlatform();
+if ($('go')) {
+  $('go').onclick = analyze;
+  analyze();
+}
+</script>
+</body>
+</html>
