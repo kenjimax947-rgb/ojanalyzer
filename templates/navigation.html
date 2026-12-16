@@ -1,0 +1,42 @@
+{% macro icon(name) -%}
+<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+{% if name=='home' %}<path d="M4 20V9l8-6 8 6v11h-6v-7h-4v7z"/>
+{% elif name=='life' %}<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 8h4m-4 4h4m-4 4h4m4-8h5m-5 4h3"/>
+{% elif name=='solution' %}<path d="m7 7-5 5 5 5m10-10 5 5-5 5m-4-14-3 18"/>
+{% elif name=='pen' %}<path d="M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M9 11l9-9 4 4-9 9-5 1z"/>
+{% elif name=='search' %}<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>
+{% elif name=='lock' %}<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>
+{% elif name=='export' %}<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>
+{% elif name=='review' %}<path d="M6 21V4q0-1 1-1h10q1 0 1 1v17l-6-4z"/>
+{% elif name=='exit' %}<path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/>
+{% elif name=='close' %}<path d="m6 6 12 12M6 18 18 6"/>
+{% endif %}
+</svg>
+{%- endmacro %}
+{% macro navigation(mode,username,csrf) %}
+<header class="site-head">
+  <a class="wordmark" href="./"><span>{{ icon('solution') }}</span>OJ Analyzer<small>v{{ version }}</small></a>
+  <nav aria-label="主导航">
+    {% for value,label,url in [('home','刷题主页','./'),('life','生活手记','?mode=life'),('solution','题解本','?mode=solution')] %}
+      <a href="{{ url }}" {% if mode==value %}aria-current="page"{% endif %}>{{ icon(value) }}{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <details class="user-menu">
+    <summary><span>{{ username[0]|upper }}</span><b>{{ username }}</b><i></i></summary>
+    <div>
+      <a href="./#accounts">{{ icon('home') }} 我的账号</a>
+      <a href="?mode=recovery">{{ icon('lock') }} 密码找回</a>
+      <form method="post" action="./"><input type="hidden" name="csrf" value="{{ csrf }}"><button name="action" value="logout">{{ icon('exit') }} 退出登录</button></form>
+    </div>
+  </details>
+</header>
+<script>
+  document.addEventListener('click', e => {
+    const menu = document.querySelector('.user-menu');
+    if (!menu.contains(e.target) || e.target.closest('a')) menu.open = false;
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') document.querySelector('.user-menu').open = false;
+  });
+</script>
+{% endmacro %}

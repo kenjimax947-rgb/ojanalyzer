@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+{% from "navigation.html" import navigation, icon %}
+{% set life = mode == 'life' %}
+{% set name = '生活手记' if life else '题解本' %}
+{% set create = '写手记' if life else '写题解' %}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="csrf-token" content="{{ csrf }}">
+  <title>{{ name }} · OJ Analyzer</title>
+  <link rel="stylesheet" href="static/workspace.css?v={{ version }}">
+  <link rel="stylesheet" href="static/notebook.css?v={{ version }}">
+  <script defer src="static/notebook.js?v={{ version }}"></script>
+</head>
+<body data-kind="{{ mode }}">
+<div class="wrap">
+  {{ navigation(mode,username,csrf) }}
+  <main>
+    <section class="banner">
+      {% include 'desk.html' %}
+      <div class="privacy">{{ icon('lock') }} 仅自己可见</div>
+      <h1>{{ name }}</h1>
+      <p>{{ '记下今天的小事，留给以后的自己。' if life else '把解题思路、代码和踩过的坑放在一起。' }}</p>
+      <button class="primary" id="new">{{ icon('pen') }}{{ create }}</button>
+    </section>
+    <div class="layout">
+      <section class="feed">
+        <div class="tools">
+          <div class="query">{{ icon('search') }}<input aria-label="搜索记录" type="search" id="query" maxlength="300" placeholder="{{ '搜索标题、内容、心情或标签' if life else '搜索题号、平台、算法或代码' }}"></div>
+          <select id="tags" aria-label="按标签筛选"><option value="">全部标签</option></select>
+        </div>
+        <div class="filters" aria-label="筛选记录">
+          <button data-filter="all" aria-pressed="true">全部</button>
+          <button data-filter="pinned" aria-pressed="false">置顶</button>
+          {% if not life %}<button data-filter="review" aria-pressed="false">待复习 <span id="pending"></span></button>{% endif %}
+          <span id="total" role="status"></span>
+        </div>
+        <div class="chips"><button id="clear-date" hidden></button><button id="clear" hidden>清空筛选</button></div>
+        <div id="entries" aria-live="polite"></div>
+        <div id="pages" hidden>
+          <button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button>
+        </div>
+      </section>
+      <aside>
+        <section class="panel calendar">
+          <div class="cal-nav"><button id="earlier" aria-label="上个月">‹</button><button id="month"></button><button id="later" aria-label="下个月">›</button></div>
+          <div id="days"></div>
+          <div class="cal-info"><span id="active-days"></span><button id="today">回到今天</button></div>
+        </section>
+        <section class="panel backup">
+          <h2>我的记录</h2>
+          <a href="?mode=life">{{ icon('life') }}生活手记<b id="life-count">—</b></a>
+          <a href="?mode=solution">{{ icon('solution') }}题解本<b id="solution-count">—</b></a>
+          <button id="export">{{ icon('export') }}导出全部记录 · JSON</button>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+<dialog id="editor" aria-labelledby="edit-label">
+  <form id="compose">
+    <div class="dialog-head"><h2 id="edit-label">{{ create }}</h2><button type="button" data-close aria-label="关闭编辑器">{{ icon('close') }}</button></div>
+    <div class="fields">
+      <input id="title" class="title" aria-label="标题" placeholder="{{ '给今天起个标题' if life else '题号和题目名称' }}" maxlength="120" required>
+      <div class="pair">
+        <label>日期<input type="date" id="date" min="0001-01-01" max="9999-12-31" required></label>
+        {% if life %}
+        <label>心情<select id="mood">
+          <option value="">留空</option>
+          {% for item in ['开心','平静','充实','期待','疲惫','失落','焦虑','感动'] %}<option>{{ item }}</option>{% endfor %}
+        </select></label>
+        {% else %}
+        <label>平台<input id="platform" list="platforms" placeholder="选择或输入平台" maxlength="40"></label>
+        <datalist id="platforms"><option>洛谷</option><option>Codeforces</option><option>AtCoder</option><option>LeetCode</option><option>AcWing</option></datalist>
+        {% endif %}
+      </div>
+      {% if not life %}<label>原题链接<input type="url" id="url" maxlength="2048" placeholder="https://…"></label>{% endif %}
+      <label>标签<input id="labels" placeholder="{{ '校园，旅行，随想' if life else '动态规划，二分查找' }}（用逗号分隔）" maxlength="200"></label>
+      <div class="format">
+        <button type="button" id="write" aria-pressed="true">编辑</button>
+        <button type="button" id="preview" aria-pressed="false">预览</button>
+        <button type="button" id="template">插入{{ '日记' if life else '题解' }}模板</button>
+        <button type="button" id="fence">代码块</button>
+      </div>
+      <textarea id="body" aria-label="正文" maxlength="30000" spellcheck="false" placeholder="{{ '今天有什么值得记下的事？' if life else '思路是什么？试过哪些方法？' }}&#10;&#10;支持 Markdown 标题、粗体、列表和代码块"></textarea>
+      <article id="rendered" class="prose" hidden></article>
+      <div class="options"><label><input type="checkbox" id="pinned">置顶</label>
+        {% if not life %}<label><input type="checkbox" id="review">待复习</label>{% endif %}
+        <span id="length"></span>
+      </div>
+    </div>
+    <div class="dialog-foot"><span class="err" id="save-error" role="alert"></span><button type="button" data-close>取消</button><button class="primary" id="save">保存{{ '手记' if life else '题解' }}</button></div>
+  </form>
+</dialog>
+<dialog id="reader" aria-labelledby="heading">
+  <div class="dialog-head"><span id="metadata"></span><button data-close aria-label="关闭阅读">{{ icon('close') }}</button></div>
+  <div class="fields">
+    <h2 id="heading"></h2>
+    <div id="read-tags"></div>
+    <a id="source" rel="noopener noreferrer" target="_blank" hidden>查看原题 ↗</a>
+    <article id="content" class="prose"></article>
+    <div id="confirm-box" hidden>
+      <p>确定永久删除这篇记录吗？删除后无法恢复。</p>
+      <button id="cancel-delete">取消</button><button id="confirm-delete" class="red">确认删除</button>
+    </div>
+    <div id="detail-error" class="err" role="alert"></div>
+  </div>
+  <div class="dialog-foot">
+    <button id="delete" class="red">删除</button>
+    <button id="download">下载 Markdown</button>
+    {% if not life %}<button id="toggle-review"></button>{% endif %}
+    <button id="edit" class="primary">编辑</button>
+  </div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

@@ -17,7 +17,10 @@ from flask import Flask, abort, g, jsonify, redirect, render_template, request, 
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from notebook import SCHEMA as NOTEBOOK_SCHEMA, entry_counts, register_notebook
+
 app = Flask(__name__)
+app.jinja_env.globals["version"] = "2.0.0"
 if os.environ.get("CF_TRUST_PROXY") == "1":
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
 app.config.update(
@@ -64,7 +67,11 @@ def database():
                 digest BLOB NOT NULL, PRIMARY KEY(user_id, digest)
             );
         """)
+        g.db.executescript(NOTEBOOK_SCHEMA)
     return g.db
+
+
+register_notebook(app, database)
 
 
 @app.teardown_appcontext
@@ -554,6 +561,9 @@ def index():
                                reset=action == "reset" or request.args.get("mode") == "reset",
                                reset_done=session.pop("reset_done", False),
                                register=action == "register" or request.args.get("mode") == "register"), status
+    mode = request.args.get("mode")
+    if request.method == "GET" and mode in {"life", "solution"}:
+        return render_template("notebook.html", mode=mode, username=user["username"], csrf=csrf)
     accounts = [dict(row) for row in db.execute(
         "SELECT platform, handle FROM oj_accounts WHERE user_id=? ORDER BY platform", (user_id,))]
     for account in accounts:
@@ -565,6 +575,7 @@ def index():
         return render_template("login.html", csrf=csrf, error=error, manage=True, accounts=accounts,
                                username=user["username"], recovery_code=code, has_code=has_code), status
     return render_template("index.html", csrf=csrf, error=error, username=user["username"],
+                           counts=entry_counts(db, user_id),
                            has_code=has_code,
                            platforms=PLATFORMS, accounts=accounts,
                            show_tips=all((Path(app.static_folder) / "tips" / file).is_file()

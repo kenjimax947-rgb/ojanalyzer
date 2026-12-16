@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>我的刷题主页 · OJ Analyzer</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% if has_analysis %}<script src="static/vendor/chart.umd.js?v=4.4.1" defer></script>{% endif %}
 <style>
   @property --tier {
     syntax: '<color>';
@@ -433,14 +433,12 @@
     .practice {margin:14px 0}
   }
 </style>
+<link rel="stylesheet" href="static/workspace.css?v={{ version }}">
 </head>
 <body>
 <div class="wrap">
-  <div class="mast">
-    <span class="logo" aria-hidden="true">&lt;/&gt;</span>OJ Analyzer
-    <nav><a href="#accounts">我的账号</a><a href="#summary">刷题汇总</a><a href="?mode=recovery">密码找回</a></nav>
-    <form method="post" class="logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button name="action" value="logout">退出登录</button></form>
-  </div>
+  {% from "navigation.html" import navigation, icon %}
+  {{ navigation('home',username,csrf) }}
   <section class="cover">
     {% include "landscape.html" %}
     <header class="top">
@@ -449,6 +447,11 @@
       <p>{% if accounts %}已绑定 {{ accounts|length }} 个平台　{% for a in accounts[:3] %}{{ a.platform }}{{ ' · ' if not loop.last }}{% endfor %}{% else %}添加第一个 OJ 账号，开始记录刷题进度。{% endif %}</p>
     </header>
   </section>
+  <div class="shortcuts">
+    <a href="?mode=life">{{ icon('life') }}<b>生活手记<small>回看每天的心情与记录</small></b><strong>{{ counts.life }}</strong></a>
+    <a href="?mode=solution">{{ icon('solution') }}<b>我的题解<small>整理思路与代码</small></b><strong>{{ counts.solution }}</strong></a>
+    <a href="?mode=solution&amp;review=1">{{ icon('review') }}<b>待复习<small>重温标记过的题解</small></b><strong>{{ counts.review }}</strong></a>
+  </div>
   <section class="practice" id="accounts">
     <h2>我的 OJ 账号</h2>
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
@@ -635,6 +638,7 @@ for (const card of document.querySelectorAll('[data-oj]')) {
 }
 </script>
 <script>
+document.addEventListener('DOMContentLoaded', () => {
 const $ = id => document.getElementById(id);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -662,7 +666,8 @@ const VERDICT_ZH = {
   SKIPPED: '跳过', TESTING: '测试中', IDLENESS_LIMIT_EXCEEDED: '空闲超时',
 };
 
-Chart.defaults.font.family = "'Bricolage Grotesque', sans-serif";
+if (window.Chart) {
+Chart.defaults.font.family = "system-ui, sans-serif";
 Chart.defaults.maintainAspectRatio = false;
 Chart.defaults.color = '#52655c';
 Chart.Tooltip.positioners.pointer = (_items, eventPosition) => eventPosition;
@@ -675,10 +680,25 @@ Object.assign(Chart.defaults.plugins.tooltip, {
   cornerRadius: 8,
   displayColors: false,
 });
+}
 
 const ANIM = REDUCED ? false : { duration: 900, easing: 'easeOutQuart' };
 const charts = {};
 function draw(id, config) {
+  if (!window.Chart) {
+    const canvas = $(id);
+    canvas.hidden = true;
+    const table = canvas.parentElement.querySelector('.raw-data') || document.createElement('div');
+    table.className = 'raw-data';
+    table.replaceChildren();
+    config.data.labels.forEach((label, i) => {
+      const row = document.createElement('div');
+      row.textContent = [label, ...config.data.datasets.map(s => s.label + ' ' + s.data[i])].join(' · ');
+      table.append(row);
+    });
+    canvas.after(table);
+    return;
+  }
   charts[id]?.destroy();
   charts[id] = new Chart($(id), config);
 }
@@ -778,7 +798,16 @@ function renderPractice(rec) {
     score.textContent = (p.platform === '洛谷' ? '约 ' : '') + p.rating + ' ↗';
     summary.append(title, reason);
     link.append(summary, score);
-    list.append(link);
+    const row = document.createElement('div');
+    row.className = 'problem-row';
+    const write = document.createElement('a');
+    write.className = 'note-link';
+    write.textContent = '写题解';
+    write.href = '?mode=solution#' + new URLSearchParams({
+      new: '1', platform: p.platform, url: p.url, title: title.textContent, tag: p.topic
+    });
+    row.append(link, write);
+    list.append(row);
   }
 }
 
@@ -917,6 +946,7 @@ if ($('go')) {
   $('go').onclick = analyze;
   analyze();
 }
+});
 </script>
 </body>
 </html>

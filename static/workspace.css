@@ -1,0 +1,56 @@
+:root{--ink:#173c47;--sea:#087a70;--tint:#e6f6f1;--line:#dfe8e9;--soft:#647b83;--paper:white;--shade:0 4px 18px rgba(25,62,69,.035)}
+body{background:#f4f7f8;color:var(--ink);font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.wrap{max-width:1192px;margin:auto;padding:0 32px 56px}
+.ico{flex:none;vertical-align:middle}
+.site-head,.wordmark,.wordmark span,.site-head nav,.site-head nav a,.user-menu summary,.user-menu summary span,.user-menu div>*:not(form),.user-menu button{display:flex;align-items:center}
+.site-head{gap:24px;min-height:85px;justify-content:space-between;position:relative;z-index:4;font-size:14px}
+.site-head a,.site-head button,.wordmark{text-decoration:none;color:inherit}
+.wordmark{font:bold 21px/1.2 system-ui;letter-spacing:-.8px;gap:10px}
+.wordmark span{background:#087a70;color:white;border-radius:12px;width:39px;height:39px;justify-content:center;box-shadow:0 4px 10px #0b928426}
+.wordmark small{font:600 11px/1.6 system-ui;letter-spacing:0;color:#52716e;border:1px solid #c9deda;border-radius:6px;padding:0 6px}
+.site-head nav{margin:0 auto;gap:8px}
+.site-head nav a{gap:7px;justify-content:center;padding:11px 17px;color:#526871;border-radius:12px;font-weight:600}
+.site-head nav a[aria-current]{background:#dcefe9;color:#056d63}
+.site-head a:not(.wordmark):hover,.user-menu button:hover{color:var(--sea);background:var(--tint)}
+.site-head nav .ico,.user-menu .ico{width:17px;height:17px}
+.user-menu{position:relative}
+.user-menu summary{gap:9px;cursor:pointer;list-style:none}
+.user-menu summary::-webkit-details-marker{display:none}
+.user-menu summary span{border-radius:50%;width:35px;height:35px;justify-content:center;font:bold 16px system-ui;color:#215949;background:#c4e6d5}
+.user-menu summary b{max-width:115px;overflow:hidden;text-overflow:ellipsis}
+.user-menu summary i{width:7px;height:7px;border:solid #607981;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px 4px 1px}
+.user-menu div{position:absolute;top:calc(100% + 10px);right:0;min-width:160px;padding:6px;box-shadow:0 12px 40px #1139321a;border:1px solid var(--line);background:white;border-radius:14px}
+.user-menu a,.user-menu button{gap:9px;padding:11px 12px;font:inherit;width:100%;background:transparent;border:0;cursor:pointer;border-radius:8px}
+.shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-top:19px}
+.shortcuts a{background:white;border:1px solid var(--line);color:var(--ink);box-shadow:var(--shade);border-radius:16px;text-decoration:none;display:flex;align-items:center;gap:14px;padding:18px 22px;transition:transform .2s,border-color .2s}
+.shortcuts a:hover{border-color:#7fb9ae;transform:translateY(-2px)}
+.shortcuts b{font-weight:650;font-size:16px}
+.shortcuts strong{font-size:24px;margin-left:auto;font-variant-numeric:tabular-nums}
+.shortcuts small{display:block;font:13px/1.6 system-ui;color:var(--soft);margin-top:4px}
+.shortcuts .ico{color:#137866;background:#e2f6ee;width:44px;height:44px;padding:10px;border-radius:13px}
+.shortcuts a:first-child .ico{color:#b36134;background:#fff0db}
+.shortcuts a:last-child .ico{color:#5a64a1;background:#eaeefd}
+.problem-row{display:flex;align-items:center;gap:14px;border-top:1px solid var(--line)}
+.problem-row .problem-link{flex:1;min-width:0;border:0}
+.note-link{flex:none;background:var(--tint);color:#056d63;padding:8px 12px;font-size:14px;border-radius:9px;text-decoration:none}
+.raw-data{max-height:250px;overflow:auto;line-height:1.9;font-size:14px}
+@media(max-width:900px){
+ .site-head{gap:12px}.site-head nav a{padding:10px}.user-menu summary b{display:none}
+ .shortcuts a{padding:14px;gap:10px}.shortcuts small{display:none}
+}
+@media(max-width:760px){
+ .wrap{padding:0 15px 40px}
+ .site-head{flex-wrap:wrap;min-height:0;padding:14px 0;gap:12px}
+ .wordmark{font-size:18px;gap:8px}.wordmark span{width:34px;height:34px}
+ .site-head nav{order:3;width:100%;display:flex;gap:4px}
+ .site-head nav a{flex:1;font-size:14px;padding:10px 0;gap:5px;white-space:nowrap}
+ .shortcuts{gap:7px;margin-top:12px}
+ .shortcuts a{flex-direction:column;gap:5px;padding:12px 3px;border-radius:14px}
+ .shortcuts .ico{width:30px;height:30px;padding:6px;border-radius:9px}
+ .shortcuts b{font-size:13px}.shortcuts strong{margin:0;font-size:18px}
+ .problem-row .problem-link{flex-wrap:wrap;gap:4px}
+ .problem-row .problem-link span{width:100%}
+}
+@media(max-width:365px){.site-head nav .ico{display:none}}
